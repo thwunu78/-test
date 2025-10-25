@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>四則運算併式動畫</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* 自訂卡片輸入框樣式 */
+        .card-input {
+            padding: 1rem; /* p-4 */
+            border-radius: 0.5rem; /* rounded-lg */
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05); /* shadow-lg */
+            text-align: center;
+            font-weight: 700; /* font-bold */
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); /* transition-all duration-300 */
+        }
+        
+        /* 虛線輸入框樣式 */
+        .dotted-input {
+            border: 2px dashed #9ca3af; /* border-2 border-dashed border-gray-400 */
+            border-radius: 0.5rem; /* rounded-lg */
+            padding: 0.75rem; /* p-3 */
+            text-align: center;
+            font-size: 2.25rem; /* text-4xl */
+            line-height: 2.5rem;
+            color: #374151; /* text-gray-700 */
+            background-color: #ffffff; /* bg-white */
+            transition: all 0.2s; /* 加入轉場效果 */
+        }
+
+        /* 綠色卡片 (答案) */
+        .green-card-input {
+            background-color: #86efac; /* bg-green-300 */
+            color: #14532d; /* text-green-900 */
+            border-color: transparent; /* 卡片不需要邊框 */
+        }
+
+        /* 黃色卡片 (併式後) */
+        .yellow-card-input {
+            background-color: #fde047; /* bg-yellow-300 */
+            color: #713f12; /* text-yellow-900 */
+            border-color: transparent; /* 卡片不需要邊框 */
+        }
+
+        /* 移除 input 的預設箭頭 */
+        input::-webkit-outer-spin-button,
+        input::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type=text] {
+            -moz-appearance: textfield;
+        }
+        
+        /* 讓 disabled 的 *虛線框* 看起來清楚一點 */
+        input.dotted-input:disabled {
+            background-color: #f3f4f6; /* bg-gray-100 */
+            border-color: #d1d5db; /* border-gray-300 */
+            color: #6b7280; /* text-gray-500 */
+            opacity: 1;
+        }
+
+        /* --- *** 這是修復 disabled 狀態的關鍵 *** --- */
+        input.card-input.green-card-input:disabled {
+            background-color: #86efac !important;
+            color: #14532d !important;
+            opacity: 1;
+            border-color: transparent !important;
+        }
+        input.card-input.yellow-card-input:disabled {
+            background-color: #fde047 !important;
+            color: #713f12 !important;
+            opacity: 1;
+            border-color: transparent !important;
+        }
+        
+        /* --- *** 這是修復黃色卡片內部方框的關鍵 *** --- */
+        #eq1-inputs-wrapper.card-input.yellow-card-input input:disabled {
+            background-color: transparent !important;
+            border-color: transparent !important;
+            color: inherit !important;
+            padding: 0 !important;
+            margin: 0 !important;
+            box-shadow: none !important;
+            text-align: center !important;
+        }
+
+        /* --- *** 新增：拖曳卡片樣式 *** --- */
+        .operator-card {
+            width: 4rem; /* w-16 */
+            height: 4rem; /* h-16 */
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 0.5rem; /* rounded-lg */
+            font-size: 2.25rem; /* text-4xl */
+            font-weight: 700; /* font-bold */
+            color: white;
+            cursor: grab;
+            user-select: none; /* 防止選取文字 */
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06); /* shadow-md */
+            transition: all 0.2s;
+        }
+        .operator-card:active {
+            cursor: grabbing;
+            transform: scale(0.95);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05); /* shadow-lg */
+        }
+
+        /* --- *** 新增：放置區高亮樣式 *** --- */
+        .dotted-input.drag-over {
+            border-color: #3b82f6; /* border-blue-500 */
+            background-color: #eff6ff; /* bg-blue-100 */
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.3);
+        }
+
+    </style>
+</head>
+<body class="bg-gray-100 flex items-center justify-center min-h-screen font-sans">
+
+    <div class="text-left p-8 bg-white rounded-lg shadow-2xl max-w-3xl w-full relative">
+        
+        <!-- 標題 -->
+        <h1 class="text-3xl font-bold mb-4 text-gray-900 text-center bg-pink-100 p-4 rounded-lg shadow-inner flex items-center justify-center">
+            <!-- 笑臉圖示 (黑色) -->
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 mr-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            <!-- 標題文字 (深藍色) -->
+            <span class="text-blue-900">四則運算----併式動動腦！</span>
+        </h1>
+        
+        <!-- 教學文字 (放大 + 插圖) -->
+        <p id="instruction" class="text-2xl mb-6 text-gray-600 duration-500 text-center flex items-center justify-center">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.536L16.732 3.732z" />
+            </svg>
+            請在下面的方框中輸入你的算式：
+        </p>
+
+        <!-- *** 新增：運算符號拖曳區 *** -->
+        <div id="operator-palette" class="flex justify-center space-x-4 mb-6">
+            <div id="drag-plus" class="operator-card bg-blue-500" draggable="true">+</div>
+            <div id="drag-minus" class="operator-card bg-red-500" draggable="true">-</div>
+            <div id="drag-multiply" class="operator-card bg-green-500" draggable="true">×</div>
+            <div id="drag-divide" class="operator-card bg-yellow-500" draggable="true">÷</div>
+        </div>
+
+        <!-- 第一個算式 (靠左對齊) -->
+        <div class="flex items-center space-x-4 mb-6">
+            <span class="text-2xl font-bold text-gray-600 w-24">先算：</span>
+            <div id="equation1" class="text-4xl h-20 flex items-center space-x-2 m-0">
+                <!-- wrapper for inputs -->
+                <div id="eq1-inputs-wrapper" class="flex items-center space-x-2 transition-all duration-300 rounded-lg">
+                    <input id="eq1-numA" class="dotted-input w-24" type="text">
+                    <input id="eq1-op" class="dotted-input w-16" type="text"> <!-- 這是放置區1 -->
+                    <input id="eq1-numB" class="dotted-input w-24" type="text">
+                </div>
+                <span id="eq1-equals" class="mx-2 text-gray-600">=</span>
+                <!-- 答案卡片 -->
+                <input id="input-green" class="dotted-input text-4xl w-32" type="text">
+            </div>
+        </div>
+
+        <!-- 第二個算式 (靠左對齊) -->
+        <div class="flex items-center space-x-4 mb-8">
+            <span class="text-2xl font-bold text-gray-600 w-24">再算：</span>
+            <div id="equation2" class="text-4xl h-20 flex items-center space-x-2 m-0">
+                <input id="eq2-numA" class="dotted-input w-24" type="text">
+                <input id="eq2-op" class="dotted-input w-16" type="text"> <!-- 這是放置區2 -->
+                <input id="eq2-numB" class="dotted-input w-24" type="text">
+                <span class="mx-2 text-gray-600">=</span>
+                <input id="eq2-result" class="dotted-input w-32" type="text">
+            </div>
+        </div>
+
+        <!-- 錯誤訊息區 -->
+        <div id="message-area" class="text-red-500 text-lg h-6 mb-4 text-center"></div>
+
+        <!-- 按鈕區 -->
+        <div class="flex justify-center space-x-4 mt-6">
+             <button id="complete-btn" class="px-8 py-3 bg-green-600 text-white text-xl font-bold rounded-lg shadow-lg hover:bg-green-700 transition duration-300">
+                輸入完成
+            </button>
+            <button id="animate-btn" class="px-8 py-3 bg-blue-600 text-white text-xl font-bold rounded-lg shadow-lg hover:bg-blue-700 transition duration-300 hidden">
+                啟動併式
+            </button>
+            <!-- 加上括號按鈕 -->
+            <button id="add-paren-btn" class="px-8 py-3 bg-yellow-500 text-gray-900 text-xl font-bold rounded-lg shadow-lg hover:bg-yellow-600 transition duration-300 hidden">
+                加上括號
+            </button>
+            <!-- 重新開始按鈕 (深紅色) -->
+            <button id="reset-btn" class="px-8 py-3 bg-red-700 text-white text-xl font-bold rounded-lg shadow-lg hover:bg-red-800 transition duration-300 hidden">
+                重新開始
+            </button>
+        </div>
+    </div>
+
+    <!-- 浮動卡片 (用於動畫) -->
+    <div id="flying-card" class="card-input yellow-card-input text-4xl w-48 fixed hidden" style="z-index: 999;">
+        <!-- 內容會由 JS 填入 -->
+    </div>
+
+    <script>
+        // --- 獲取所有需要的 HTML 元素 ---
+        const instruction = document.getElementById('instruction');
+        const equation1 = document.getElementById('equation1');
+        const eq1Wrapper = document.getElementById('eq1-inputs-wrapper');
+        const eq1NumA = document.getElementById('eq1-numA');
+        const eq1Op = document.getElementById('eq1-op');
+        const eq1NumB = document.getElementById('eq1-numB');
+        const eq1Equals = document.getElementById('eq1-equals');
+        const inputGreen = document.getElementById('input-green');
+
+        const equation2 = document.getElementById('equation2');
+        const eq2NumA = document.getElementById('eq2-numA');
+        const eq2Op = document.getElementById('eq2-op');
+        const eq2NumB = document.getElementById('eq2-numB');
+        const eq2Result = document.getElementById('eq2-result');
+
+        const completeBtn = document.getElementById('complete-btn');
+        const animateBtn = document.getElementById('animate-btn');
+        const addParenBtn = document.getElementById('add-paren-btn');
+        const resetBtn = document.getElementById('reset-btn');
+        const flyingCard = document.getElementById('flying-card');
+        const messageArea = document.getElementById('message-area');
+
+        // --- *** 新增：拖曳功能元素 *** ---
+        const opCards = [
+            document.getElementById('drag-plus'),
+            document.getElementById('drag-minus'),
+            document.getElementById('drag-multiply'),
+            document.getElementById('drag-divide')
+        ];
+        const dropZones = [eq1Op, eq2Op]; // 我們的放置區就是兩個運算符號輸入框
+
+        // --- 全域變數 ---
+        let animationTarget = null; // 儲存併式的目標 (eq2-numA 或 eq2-numB)
+        let originalTargetValue = ''; // 儲存併式前，目標的原始值 (例如 '12')
+        
+        const allInputs = [eq1NumA, eq1Op, eq1NumB, inputGreen, eq2NumA, eq2Op, eq2NumB, eq2Result];
+        const eq1Inputs = [eq1NumA, eq1Op, eq1NumB];
+
+
+        // --- *** 新增：拖曳功能事件監聽 *** ---
+
+        // 1. 幫「運算符號卡」加上 dragstart 事件
+        opCards.forEach(card => {
+            card.addEventListener('dragstart', (event) => {
+                // 設定要傳遞的資料 (就是卡片上的符號)
+                event.dataTransfer.setData('text/plain', card.textContent);
+                event.dataTransfer.effectAllowed = 'copy';
+            });
+        });
+
+        // 2. 幫「放置區」(輸入框) 加上事件
+        dropZones.forEach(zone => {
+            // 當卡片拖到上方時
+            zone.addEventListener('dragover', (event) => {
+                event.preventDefault(); // 必須停止預設行為，瀏覽器才會允許 drop
+                event.dataTransfer.dropEffect = 'copy';
+                zone.classList.add('drag-over'); // 加上高亮樣式
+            });
+
+            // 當卡片拖離時
+            zone.addEventListener('dragleave', () => {
+                zone.classList.remove('drag-over'); // 移除高亮樣式
+            });
+
+            // 當卡片放開時
+            zone.addEventListener('drop', (event) => {
+                event.preventDefault(); // 停止預設行為 (例如開啟新分頁)
+                zone.classList.remove('drag-over'); // 移除高亮樣式
+                
+                // 取得剛剛在 dragstart 設定的資料
+                const operator = event.dataTransfer.getData('text/plain');
+                
+                // 把符號填入輸入框
+                zone.value = operator;
+            });
+        });
+
+
+        // --- 函式：檢查並標記相符的數字 ---
+        function checkAndHighlight() {
+            const greenValue = inputGreen.value.trim();
+            const numAValue = eq2NumA.value.trim();
+            const numBValue = eq2NumB.value.trim();
+
+            animationTarget = null; // 重設目標
+            
+            if (greenValue && greenValue !== '' && greenValue === numAValue) {
+                animationTarget = eq2NumA;
+            } else if (greenValue && greenValue !== '' && greenValue === numBValue) {
+                animationTarget = eq2NumB;
+            }
+            
+            if (animationTarget) {
+                inputGreen.classList.add('card-input', 'green-card-input');
+                inputGreen.classList.remove('dotted-input');
+                
+                animationTarget.classList.add('card-input', 'green-card-input', 'w-48'); 
+                animationTarget.classList.remove('dotted-input', 'w-24'); 
+                
+                eq1Wrapper.classList.add('card-input', 'yellow-card-input', 'p-3', 'justify-center');
+                eq1Wrapper.classList.remove('space-x-2');
+                eq1Inputs.forEach(input => input.classList.remove('dotted-input'));
+                
+                return true;
+            }
+            return false;
+        }
+
+        // --- 「輸入完成」按鈕加上點擊事件 ---
+        completeBtn.addEventListener('click', () => {
+            messageArea.textContent = ''; 
+
+            if (allInputs.some(input => input.value.trim() === '')) {
+                messageArea.textContent = '請填寫所有算式欄位！';
+                return;
+            }
+            
+            const matchFound = checkAndHighlight();
+            
+            if (!matchFound) {
+                messageArea.textContent = '第二個算式中，沒有數字和第一個算式的答案相符！';
+                return;
+            }
+            
+            allInputs.forEach(input => input.disabled = true);
+            completeBtn.classList.add('hidden');
+            animateBtn.classList.remove('hidden');
+            resetBtn.classList.remove('hidden'); 
+        });
+
+        // --- 「啟動併式」按鈕加上點擊事件 ---
+        animateBtn.addEventListener('click', () => {
+            animateBtn.disabled = true;
+            resetBtn.disabled = true; 
+
+            const eq1Text_noParen = `${eq1NumA.value.trim()} ${eq1Op.value.trim()} ${eq1NumB.value.trim()}`;
+            flyingCard.textContent = eq1Text_noParen;
+            
+            const startRect = eq1Wrapper.getBoundingClientRect();
+            const endRect = animationTarget.getBoundingClientRect();
+
+            originalTargetValue = animationTarget.value; 
+
+            eq1Wrapper.style.visibility = 'hidden';
+            eq1Equals.style.visibility = 'hidden';
+            inputGreen.style.visibility = 'hidden';
+            instruction.style.opacity = 0; 
+
+            flyingCard.style.left = `${startRect.left}px`;
+            flyingCard.style.top = `${startRect.top}px`;
+            flyingCard.style.width = `${startRect.width}px`; 
+            flyingCard.style.height = `${startRect.height}px`;
+            flyingCard.classList.remove('hidden');
+
+            setTimeout(() => {
+                flyingCard.style.transition = 'all 0.8s ease-in-out';
+                flyingCard.style.left = `${endRect.left}px`;
+                flyingCard.style.top = `${endRect.top}px`;
+                flyingCard.style.width = `${endRect.width}px`; 
+                flyingCard.style.height = `${endRect.height}px`;
+            }, 50); 
+
+            setTimeout(() => {
+                flyingCard.classList.add('hidden');
+                animationTarget.value = eq1Text_noParen;
+                animationTarget.classList.remove('green-card-input');
+                animationTarget.classList.add('yellow-card-input');
+                animateBtn.classList.add('hidden');
+                addParenBtn.classList.remove('hidden');
+                resetBtn.disabled = false; 
+            }, 850); 
+        });
+
+        // --- 「加上括號」按鈕加上點擊事件 ---
+        addParenBtn.addEventListener('click', () => {
+            if (animationTarget) {
+                animationTarget.value = `( ${animationTarget.value.trim()} )`;
+                addParenBtn.disabled = true;
+                addParenBtn.classList.add('opacity-50', 'cursor-not-allowed');
+            }
+        });
+
+        // --- 「重新開始」按鈕加上點擊事件 ---
+        function resetAnimation() {
+            resetBtn.classList.add('hidden');
+            animateBtn.classList.add('hidden');
+            addParenBtn.classList.add('hidden');
+            completeBtn.classList.remove('hidden');
+
+            eq1Wrapper.style.visibility = 'visible';
+            eq1Equals.style.visibility = 'visible';
+            inputGreen.style.visibility = 'visible';
+            instruction.style.opacity = 1;
+
+            eq1Wrapper.classList.remove('card-input', 'yellow-card-input', 'p-3', 'justify-center');
+            eq1Wrapper.classList.add('space-x-2');
+            eq1Inputs.forEach(input => {
+                input.classList.add('dotted-input');
+                input.style.width = '';
+            });
+            eq1NumA.classList.add('w-24');
+            eq1Op.classList.add('w-16');
+            eq1NumB.classList.add('w-24');
+
+            if (animationTarget) {
+                animationTarget.value = originalTargetValue;
+                animationTarget.classList.remove('yellow-card-input', 'green-card-input', 'card-input', 'w-48');
+                animationTarget.classList.add('dotted-input', 'w-24');
+                animationTarget = null;
+                originalTargetValue = '';
+            }
+            
+            inputGreen.classList.remove('card-input', 'green-card-input');
+            inputGreen.classList.add('dotted-input');
+
+            allInputs.forEach(input => input.value = '');
+            allInputs.forEach(input => input.disabled = false);
+            
+            completeBtn.disabled = false;
+            animateBtn.disabled = false;
+            resetBtn.disabled = false;
+            
+            addParenBtn.disabled = false;
+            addParenBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+            
+            messageArea.textContent = '';
+        }
+        
+        resetBtn.addEventListener('click', resetAnimation);
+        
+        // --- 頁面載入時，強制初始化樣式 ---
+        function initializeInputs() {
+            const dottedInputs = document.querySelectorAll('.dotted-input');
+            dottedInputs.forEach(input => {
+                input.style.border = '2px dashed #9ca3af';
+                input.style.backgroundColor = '#ffffff';
+            });
+            
+             eq1Wrapper.style.visibility = 'visible';
+             eq1Equals.style.visibility = 'visible';
+             inputGreen.style.visibility = 'visible';
+             instruction.style.opacity = 1;
+        }
+        
+        document.addEventListener('DOMContentLoaded', initializeInputs);
+
+    </script>
+
+</body>
+</html>
+
